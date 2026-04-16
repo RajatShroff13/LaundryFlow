@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LaundryFlow{% endblock %}</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+{% if session.user_id %}
+<nav class="navbar navbar-expand-lg navbar-dark app-navbar">
+    <div class="container">
+        <a class="navbar-brand" href="{{ url_for('dashboard') }}"><i class="fas fa-shirt me-2"></i>Laundry<span>Flow</span></a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"><span class="navbar-toggler-icon"></span></button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto">
+                {% if session.role in ['ADMIN', 'MANAGER'] %}
+                <li class="nav-item"><a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}"><i class="fas fa-gauge me-1"></i>Dashboard</a></li>
+                <li class="nav-item"><a class="nav-link {% if request.endpoint == 'admin_panel' %}active{% endif %}" href="{{ url_for('admin_panel') }}"><i class="fas fa-user-shield me-1"></i>Admin</a></li>
+                <li class="nav-item"><a class="nav-link {% if request.endpoint == 'revenue_report' %}active{% endif %}" href="{{ url_for('revenue_report') }}"><i class="fas fa-chart-line me-1"></i>Revenue</a></li>
+                {% endif %}
+                <li class="nav-item"><a class="nav-link {% if request.endpoint == 'services' %}active{% endif %}" href="{{ url_for('services') }}"><i class="fas fa-soap me-1"></i>Services</a></li>
+                <li class="nav-item"><a class="nav-link {% if request.endpoint == 'orders' %}active{% endif %}" href="{{ url_for('orders') }}"><i class="fas fa-clipboard-list me-1"></i>Orders</a></li>
+                {% if session.role == 'CUSTOMER' %}
+                <li class="nav-item"><a class="nav-link {% if request.endpoint == 'balance' %}active{% endif %}" href="{{ url_for('balance') }}"><i class="fas fa-wallet me-1"></i>Balance <span id="navBalance" class="balance-pill">{% if live_balance is not none %}₹{{ '%.2f'|format(live_balance) }}{% endif %}</span></a></li>
+                <li class="nav-item"><a class="nav-link {% if request.endpoint == 'cart' %}active{% endif %}" href="{{ url_for('cart') }}"><i class="fas fa-basket-shopping me-1"></i>Cart{% if cart_count %}<span class="cart-badge">{{ cart_count }}</span>{% endif %}</a></li>
+                {% endif %}
+            </ul>
+            <ul class="navbar-nav">
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"><i class="fas fa-user-circle me-1"></i>{{ session.username }} <span class="role-badge">{{ session.role }}</span></a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        {% if session.role in ['ADMIN', 'MANAGER'] %}<li><a class="dropdown-item" href="{{ url_for('db_explorer') }}"><i class="fas fa-database me-2"></i>Database Explorer</a></li>{% endif %}
+                        <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}"><i class="fas fa-right-from-bracket me-2"></i>Logout</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+{% endif %}
+<div class="container mt-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' }} alert-dismissible fade show">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    {% endif %}
+    {% endwith %}
+</div>
+{% block content %}{% endblock %}
+<footer><div class="container"><strong>LaundryFlow</strong> — Laundry Management System for SQL Server and Flask</div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

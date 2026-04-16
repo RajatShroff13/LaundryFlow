@@ -1,0 +1,1 @@
+function refreshBalance(){const el=document.getElementById('navBalance');if(!el)return;fetch('/api/balance').then(r=>r.ok?r.json():null).then(data=>{if(data&&typeof data.balance==='number'){el.textContent='₹'+data.balance.toFixed(2)}}).catch(()=>{})}setInterval(refreshBalance,8000);document.addEventListener('DOMContentLoaded',refreshBalance);

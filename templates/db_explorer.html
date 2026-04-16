@@ -1,0 +1,399 @@
+{% extends "base.html" %}
+{% block title %}Database Explorer - LaundryFlow{% endblock %}
+{% block content %}
+<div class="container mb-5">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-0">Database Explorer</h3>
+      <p class="text-muted mb-0">Database: <strong>{{ database }}</strong></p>
+    </div>
+    <a href="{{ url_for('admin_panel') }}" class="btn btn-outline-secondary">
+      <i class="fas fa-arrow-left me-1"></i>Back to Admin
+    </a>
+  </div>
+
+  <!-- Table List Panel -->
+  <div id="tableListPanel">
+    {% if tables %}
+    <div class="card mb-3">
+      <div class="card-header bg-white">
+        <h6 class="fw-bold mb-0">Tables <span class="badge bg-secondary ms-1">{{ tables|length }}</span></h6>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Table Name</th>
+              <th>Row Count</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in tables %}
+            <tr>
+              <td><i class="fas fa-table text-primary me-2"></i><strong>{{ t[0] }}</strong></td>
+              <td>{{ t[1] }}</td>
+              <td>
+                <button class="btn btn-sm btn-outline-primary browse-btn" data-table="{{ t[0] }}">
+                  <i class="fas fa-eye me-1"></i>Browse
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <div class="alert alert-warning">No tables found or database unavailable.</div>
+    {% endif %}
+  </div>
+
+  <!-- Table Data Panel (hidden until a table is clicked) -->
+  <div id="tablePanel" style="display:none;">
+    <button class="btn btn-outline-secondary btn-sm mb-3" id="backBtn">
+      <i class="fas fa-arrow-left me-1"></i>All Tables
+    </button>
+    <div class="card">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <div>
+          <h5 class="fw-bold mb-0" id="tableName"></h5>
+          <small class="text-muted" id="tableRowCount"></small>
+        </div>
+        <button class="btn btn-primary btn-sm" id="addRowBtn">
+          <i class="fas fa-plus me-1"></i>Add Row
+        </button>
+      </div>
+      <div id="tableLoading" class="text-center py-5" style="display:none;">
+        <div class="spinner-border text-primary"></div>
+        <p class="mt-2 text-muted">Loading...</p>
+      </div>
+      <div id="tableContent">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0 align-middle" id="dataTable">
+            <thead id="dataTableHead"></thead>
+            <tbody id="dataTableBody"></tbody>
+          </table>
+          <div id="noDataMsg" class="text-center text-muted py-5" style="display:none;">
+            This table is empty. Click "Add Row" to add the first entry.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Row Modal -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Add Row — <span id="addModalTableName"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addForm">
+          <div id="addFields" class="row g-3"></div>
+          <div class="text-end mt-3">
+            <button type="button" class="btn btn-outline-secondary me-2" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Save Row</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Row Modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-pen me-2"></i>Edit Row</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="editForm">
+          <input type="hidden" id="editPkCol">
+          <input type="hidden" id="editPkVal">
+          <div id="editFields" class="row g-3"></div>
+          <div class="text-end mt-3">
+            <button type="button" class="btn btn-outline-secondary me-2" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title text-danger"><i class="fas fa-trash me-2"></i>Delete Row</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>Are you sure you want to delete this row? This action cannot be undone.</p>
+        <div id="deleteRowPreview" class="bg-light rounded p-2 small font-monospace text-muted"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteBtn"><i class="fas fa-trash me-1"></i>Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var currentTable = null;
+  var currentColumns = [];
+  var pendingDeletePkCol = null;
+  var pendingDeletePkVal = null;
+
+  var addModal = new bootstrap.Modal(document.getElementById('addModal'));
+  var editModal = new bootstrap.Modal(document.getElementById('editModal'));
+  var deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Browse button clicks
+  document.querySelectorAll('.browse-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      loadTable(this.getAttribute('data-table'));
+    });
+  });
+
+  // Back button
+  document.getElementById('backBtn').addEventListener('click', showTableList);
+
+  // Add row button
+  document.getElementById('addRowBtn').addEventListener('click', openAddModal);
+
+  // Add form submit
+  document.getElementById('addForm').addEventListener('submit', submitAdd);
+
+  // Edit form submit
+  document.getElementById('editForm').addEventListener('submit', submitEdit);
+
+  // Delete confirm button
+  document.getElementById('confirmDeleteBtn').addEventListener('click', confirmDelete);
+
+  function showTableList() {
+    document.getElementById('tableListPanel').style.display = '';
+    document.getElementById('tablePanel').style.display = 'none';
+    currentTable = null;
+  }
+
+  function loadTable(tableName) {
+    currentTable = tableName;
+    document.getElementById('tableListPanel').style.display = 'none';
+    document.getElementById('tablePanel').style.display = '';
+    document.getElementById('tableName').textContent = tableName;
+    document.getElementById('tableRowCount').textContent = '';
+    document.getElementById('tableLoading').style.display = '';
+    document.getElementById('tableContent').style.display = 'none';
+    document.getElementById('noDataMsg').style.display = 'none';
+
+    fetch('/db-explorer/table/' + encodeURIComponent(tableName))
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        document.getElementById('tableLoading').style.display = 'none';
+        document.getElementById('tableContent').style.display = '';
+        if (!data.success) {
+          alert('Error loading table: ' + (data.error || 'Unknown error'));
+          showTableList();
+          return;
+        }
+        currentColumns = data.columns;
+        document.getElementById('tableRowCount').textContent = data.rows.length + ' row(s) shown (max 200)';
+        renderTable(data.columns, data.rows, data.pk_column);
+      })
+      .catch(function (err) {
+        document.getElementById('tableLoading').style.display = 'none';
+        alert('Failed to load table: ' + err.message);
+        showTableList();
+      });
+  }
+
+  function renderTable(columns, rows, pkCol) {
+    var head = document.getElementById('dataTableHead');
+    var body = document.getElementById('dataTableBody');
+
+    var headHtml = '<tr>';
+    columns.forEach(function (col) {
+      headHtml += '<th style="background:#f8f9fa;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:#6c757d;white-space:nowrap;">' + escHtml(col.name) + '</th>';
+    });
+    headHtml += '<th style="background:#f8f9fa;width:110px;"></th></tr>';
+    head.innerHTML = headHtml;
+
+    if (rows.length === 0) {
+      body.innerHTML = '';
+      document.getElementById('noDataMsg').style.display = '';
+    } else {
+      document.getElementById('noDataMsg').style.display = 'none';
+      var bodyHtml = '';
+      rows.forEach(function (row) {
+        bodyHtml += '<tr>';
+        columns.forEach(function (col) {
+          var val = row[col.name];
+          if (val === null || val === undefined) {
+            bodyHtml += '<td style="color:#adb5bd;font-style:italic;font-size:.875rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">NULL</td>';
+          } else {
+            var display = String(val).length > 40 ? String(val).substring(0, 40) + '…' : String(val);
+            bodyHtml += '<td style="font-size:.875rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escHtml(String(val)) + '">' + escHtml(display) + '</td>';
+          }
+        });
+        var rowJson = JSON.stringify(row);
+        var pkVal = (pkCol && row[pkCol] !== undefined) ? row[pkCol] : null;
+        bodyHtml += '<td>';
+        bodyHtml += '<button class="btn btn-outline-primary btn-sm me-1 edit-row-btn" style="padding:2px 7px;font-size:.78rem;" data-row="' + escHtml(rowJson) + '" data-pk-col="' + escHtml(pkCol || '') + '"><i class="fas fa-pen"></i></button>';
+        bodyHtml += '<button class="btn btn-outline-danger btn-sm delete-row-btn" style="padding:2px 7px;font-size:.78rem;" data-pk-col="' + escHtml(pkCol || '') + '" data-pk-val="' + escHtml(pkVal !== null ? String(pkVal) : '') + '" data-row="' + escHtml(rowJson) + '"><i class="fas fa-trash"></i></button>';
+        bodyHtml += '</td></tr>';
+      });
+      body.innerHTML = bodyHtml;
+
+      // Wire up edit/delete buttons
+      body.querySelectorAll('.edit-row-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var row = JSON.parse(this.getAttribute('data-row'));
+          var pkCol = this.getAttribute('data-pk-col');
+          openEditModal(row, pkCol);
+        });
+      });
+      body.querySelectorAll('.delete-row-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pkCol = this.getAttribute('data-pk-col');
+          var pkVal = this.getAttribute('data-pk-val');
+          var row = JSON.parse(this.getAttribute('data-row'));
+          openDeleteModal(pkCol, pkVal, row);
+        });
+      });
+    }
+  }
+
+  function buildFields(containerId, columns, values, isEdit) {
+    var container = document.getElementById(containerId);
+    var html = '';
+    columns.forEach(function (col) {
+      var isIdentity = col.is_identity;
+      if (isIdentity && !isEdit) return; // skip identity on add
+      var val = values && values[col.name] !== null && values[col.name] !== undefined ? values[col.name] : '';
+      var inputType = col.type.toLowerCase().indexOf('date') !== -1 ? 'date'
+        : (col.type.toLowerCase().indexOf('int') !== -1 || col.type.toLowerCase().indexOf('decimal') !== -1 || col.type.toLowerCase().indexOf('numeric') !== -1 || col.type.toLowerCase().indexOf('float') !== -1) ? 'number'
+        : 'text';
+      var required = (!col.is_nullable && !col.is_identity) ? 'required' : '';
+      var readonly = (isIdentity && isEdit) ? 'readonly' : '';
+      html += '<div class="col-md-6">';
+      html += '<label class="form-label small fw-semibold">' + escHtml(col.name);
+      html += ' <span class="text-muted fw-normal">' + escHtml(col.type) + '</span>';
+      if (!col.is_nullable && !col.is_identity) html += ' <span class="text-danger">*</span>';
+      html += '</label>';
+      html += '<input type="' + inputType + '" class="form-control form-control-sm" name="' + escHtml(col.name) + '" data-col="' + escHtml(col.name) + '" value="' + escHtml(String(val)) + '" ' + required + ' ' + readonly + ' step="any">';
+      html += '</div>';
+    });
+    container.innerHTML = html;
+  }
+
+  function openAddModal() {
+    document.getElementById('addModalTableName').textContent = currentTable;
+    buildFields('addFields', currentColumns, null, false);
+    addModal.show();
+  }
+
+  function openEditModal(row, pkCol) {
+    document.getElementById('editPkCol').value = pkCol;
+    document.getElementById('editPkVal').value = (row[pkCol] !== undefined && row[pkCol] !== null) ? String(row[pkCol]) : '';
+    buildFields('editFields', currentColumns, row, true);
+    editModal.show();
+  }
+
+  function openDeleteModal(pkCol, pkVal, row) {
+    pendingDeletePkCol = pkCol;
+    pendingDeletePkVal = pkVal;
+    var preview = Object.entries(row).slice(0, 5).map(function (kv) { return kv[0] + ': ' + kv[1]; }).join('  |  ');
+    document.getElementById('deleteRowPreview').textContent = preview;
+    deleteModal.show();
+  }
+
+  function getFieldValues(containerId) {
+    var fields = {};
+    document.querySelectorAll('#' + containerId + ' input[data-col]:not([readonly])').forEach(function (inp) {
+      fields[inp.getAttribute('data-col')] = inp.value === '' ? null : inp.value;
+    });
+    return fields;
+  }
+
+  function submitAdd(e) {
+    e.preventDefault();
+    var fields = getFieldValues('addFields');
+    fetch('/db-explorer/table/' + encodeURIComponent(currentTable) + '/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: fields })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.success) {
+          addModal.hide();
+          loadTable(currentTable);
+        } else {
+          alert('Error: ' + (data.error || 'Unknown error'));
+        }
+      })
+      .catch(function (err) { alert('Request failed: ' + err.message); });
+  }
+
+  function submitEdit(e) {
+    e.preventDefault();
+    var pkCol = document.getElementById('editPkCol').value;
+    var pkVal = document.getElementById('editPkVal').value;
+    var fields = getFieldValues('editFields');
+    fetch('/db-explorer/table/' + encodeURIComponent(currentTable) + '/edit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pk_col: pkCol, pk_val: pkVal, fields: fields })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.success) {
+          editModal.hide();
+          loadTable(currentTable);
+        } else {
+          alert('Error: ' + (data.error || 'Unknown error'));
+        }
+      })
+      .catch(function (err) { alert('Request failed: ' + err.message); });
+  }
+
+  function confirmDelete() {
+    fetch('/db-explorer/table/' + encodeURIComponent(currentTable) + '/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pk_col: pendingDeletePkCol, pk_val: pendingDeletePkVal })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.success) {
+          deleteModal.hide();
+          loadTable(currentTable);
+        } else {
+          alert('Error: ' + (data.error || 'Unknown error'));
+        }
+      })
+      .catch(function (err) { alert('Request failed: ' + err.message); });
+  }
+})();
+</script>
+{% endblock %}

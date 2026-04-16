@@ -1,0 +1,11 @@
+Run sql/01_schema_ssms.sql in SSMS first, then run sql/02_sample_data_ssms.sql. Optional reporting queries are in sql/03_retrieval_queries_ssms.sql. The tables are normalized to 3NF using lookup tables for roles, statuses, delivery options, payment methods, transaction types, service categories, and garment types.
+
+Default login accounts after sample data:
+admin / admin123
+manager / manager123
+customer / customer123
+sarah / sarah123
+
+For Windows/SSMS, install Python, install packages with: pip install -r requirements.txt
+Set DB_SERVER, DB_NAME, DB_DRIVER, and trusted connection values in environment variables or copy .env.example to .env.
+Start with: python app.py

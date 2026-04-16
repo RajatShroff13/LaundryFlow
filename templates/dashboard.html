@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - LaundryFlow{% endblock %}
+{% block content %}
+<div class="page-hero"><div class="container"><h1 class="fw-bold mb-1">Staff Dashboard</h1><p class="mb-0 opacity-75">Orders, revenue, customers, and account balances in one place.</p></div></div>
+<div class="container mb-5">
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3"><div class="stat-icon"><i class="fas fa-clipboard-list"></i></div><div><div class="h3 mb-0 fw-bold">{{ total_orders }}</div><div class="text-muted">Orders</div></div></div></div></div>
+        <div class="col-md-3"><div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3"><div class="stat-icon"><i class="fas fa-users"></i></div><div><div class="h3 mb-0 fw-bold">{{ total_customers }}</div><div class="text-muted">Customers</div></div></div></div></div>
+        <div class="col-md-3"><div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3"><div class="stat-icon"><i class="fas fa-soap"></i></div><div><div class="h3 mb-0 fw-bold">{{ total_services }}</div><div class="text-muted">Services</div></div></div></div></div>
+        <div class="col-md-3"><div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3"><div class="stat-icon"><i class="fas fa-indian-rupee-sign"></i></div><div><div class="h3 mb-0 fw-bold">₹{{ '%.0f'|format(total_revenue) }}</div><div class="text-muted">Revenue</div></div></div></div></div>
+    </div>
+    <div class="row g-4">
+        <div class="col-lg-8"><div class="card"><div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold">Recent Orders</h5></div><div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Delivery</th><th>Total</th><th>Date</th></tr></thead><tbody>{% for o in recent_orders %}<tr><td><a href="{{ url_for('order_detail', order_id=o[0]) }}">#{{ o[0] }}</a></td><td>{{ o[1] }}</td><td><span class="status-chip">{{ o[2] }}</span></td><td>{% if o[5] == 'EXPRESS' %}<span class="express-chip">Express</span>{% else %}{{ o[5] }}{% endif %}</td><td>₹{{ '%.2f'|format(o[3]) }}</td><td>{{ o[4].strftime('%d %b %Y') if o[4] else '-' }}</td></tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-4">No orders yet.</td></tr>{% endfor %}</tbody></table></div></div></div>
+        <div class="col-lg-4"><div class="card"><div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold">Highest User Balances</h5></div><div class="card-body">{% for c in customer_balances %}<div class="d-flex justify-content-between border-bottom py-2"><div><strong>{{ c[1] }}</strong><div class="small text-muted">{{ c[2] }}</div></div><strong>₹{{ '%.2f'|format(c[3]) }}</strong></div>{% else %}<p class="text-muted mb-0">No customers found.</p>{% endfor %}</div></div></div>
+    </div>
+</div>
+{% endblock %}

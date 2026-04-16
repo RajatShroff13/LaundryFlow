@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Orders Management - LaundryFlow{% endblock %}
+{% block extra_css %}
+<style>
+.status-badge-placed      { background:#0d6efd; color:#fff; }
+.status-badge-processing  { background:#fd7e14; color:#fff; }
+.status-badge-ready       { background:#198754; color:#fff; }
+.status-badge-delivered   { background:#6c757d; color:#fff; }
+.status-badge-cancelled   { background:#dc3545; color:#fff; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container mb-5">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-0">Orders Management</h3>
+      <p class="text-muted mb-0">View, filter, and update order statuses.</p>
+    </div>
+    <a href="{{ url_for('admin_panel') }}" class="btn btn-outline-secondary">
+      <i class="fas fa-arrow-left me-1"></i>Back to Admin
+    </a>
+  </div>
+
+  <!-- Summary chips -->
+  <div class="d-flex gap-2 flex-wrap mb-4">
+    {% for st in order_statuses %}
+    <button class="btn btn-sm status-chip-btn border" data-status="{{ st[1] }}">
+      <span class="badge status-badge-{{ st[1]|lower|replace(' ','_') }} me-1">{{ status_counts.get(st[1], 0) }}</span>
+      {{ st[1] }}
+    </button>
+    {% endfor %}
+    <button class="btn btn-sm btn-outline-secondary active" id="clearFilter">All ({{ all_orders|length }})</button>
+  </div>
+
+  <div class="card">
+    <div class="card-header bg-white">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="fw-bold mb-0">
+          Orders
+          <span class="badge bg-secondary fw-normal ms-1" id="visibleCount" style="font-size:.75rem;">{{ all_orders|length }}</span>
+        </h5>
+        <div class="d-flex gap-2 align-items-center">
+          <select id="statusFilter" class="form-select form-select-sm" style="width:auto;">
+            <option value="">All Statuses</option>
+            {% for st in order_statuses %}
+            <option value="{{ st[1] }}">{{ st[1] }}</option>
+            {% endfor %}
+          </select>
+          <input type="text" id="orderSearch" class="form-control form-control-sm" placeholder="Search customer or order #..." style="width:200px;">
+        </div>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle" id="ordersTable">
+        <thead>
+          <tr>
+            <th>Order #</th>
+            <th>Customer</th>
+            <th>Delivery</th>
+            <th>Current Status</th>
+            <th>Amount</th>
+            <th>Date</th>
+            <th style="min-width:230px;">Update Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in all_orders %}
+          <tr data-status="{{ o[2] }}" data-customer="{{ o[1]|lower }}" data-order="{{ o[0] }}">
+            <td><a href="{{ url_for('order_detail', order_id=o[0]) }}" class="fw-semibold">#{{ o[0] }}</a></td>
+            <td>{{ o[1] }}</td>
+            <td><span class="badge bg-light text-dark border">{{ o[4] }}</span></td>
+            <td>
+              <span class="badge status-badge-{{ o[2]|lower|replace(' ','_') }}">{{ o[2] }}</span>
+            </td>
+            <td><strong>₹{{ '%.2f'|format(o[5]) }}</strong></td>
+            <td class="text-muted small">{{ o[6].strftime('%d %b %Y') if o[6] else '—' }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin_update_order_status', order_id=o[0]) }}" class="d-flex gap-1">
+                <select name="order_status_id" class="form-select form-select-sm">
+                  {% for st in order_statuses %}
+                  <option value="{{ st[0] }}" {% if st[0] == o[3] %}selected{% endif %}>{{ st[1] }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-primary" style="white-space:nowrap;">Save</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-5">No orders found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div id="noOrderResults" class="text-center text-muted py-5" style="display:none;">No orders match your filter.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var activeStatus = '';
+
+  function filterOrders() {
+    var statusVal  = (document.getElementById('statusFilter').value || activeStatus).toLowerCase();
+    var searchVal  = document.getElementById('orderSearch').value.toLowerCase().trim();
+    var rows       = document.querySelectorAll('#ordersTable tbody tr');
+    var visible    = 0;
+
+    rows.forEach(function (row) {
+      var rowStatus   = (row.getAttribute('data-status')   || '').toLowerCase();
+      var rowCustomer = (row.getAttribute('data-customer') || '').toLowerCase();
+      var rowOrder    = (row.getAttribute('data-order')    || '').toLowerCase();
+      var statusOk = !statusVal || rowStatus === statusVal;
+      var searchOk = !searchVal || rowCustomer.includes(searchVal) || rowOrder.includes(searchVal);
+      var show = statusOk && searchOk;
+      row.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+
+    document.getElementById('noOrderResults').style.display = (visible === 0) ? '' : 'none';
+    document.getElementById('visibleCount').textContent = visible;
+  }
+
+  document.getElementById('statusFilter').addEventListener('change', function () {
+    activeStatus = '';
+    filterOrders();
+  });
+  document.getElementById('orderSearch').addEventListener('input', filterOrders);
+
+  document.querySelectorAll('.status-chip-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var status = this.getAttribute('data-status');
+      activeStatus = status.toLowerCase();
+      document.getElementById('statusFilter').value = status;
+      filterOrders();
+    });
+  });
+
+  document.getElementById('clearFilter').addEventListener('click', function () {
+    activeStatus = '';
+    document.getElementById('statusFilter').value = '';
+    document.getElementById('orderSearch').value = '';
+    filterOrders();
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,97 @@
+Got it. Based on the files you've provided for your Flask + SQL Server Laundry Management project (`app.py`, various `.html` templates, no explicit frontend JS/CSS files provided except for CDN links in `base.html`), here's a more tailored `.gitignore` file.
+
+This version focuses on Python, Flask, and common SQL Server development artifacts.
+
+```gitignore
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+
+# Installer logs
+pip-log.txt
+pip-log.old
+
+# Unit test / coverage
+htmlcov/
+.tox/
+.coverage
+*.coverage
+*.py,cover
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.log
+
+# Translations
+*.mo
+*.pot
+
+# Flask / Python virtual environments
+venv/
+ENV/
+env/
+.mypython/
+.venv/
+
+# Virtual envs created by IDEs
+/.venv
+/.env
+
+# IDEs / Editors
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Editor backups
+*~
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+ehthumbs.db
+
+# PyCharm
+*.iml
+.idea/
+
+# Pytest cache
+.pytest_cache/
+
+# MyPy / type checkers
+.mypy_cache/
+.dmypy.json
+pyright.json
+
+# Local environment/config files (dotenv, Flask env)
+# IMPORTANT: Add any files containing credentials here.
+.env
+.env.local
+.env.*  # any variant
+.flaskenv
+
+# Logs
+*.log
+
+# SQLite / local dbs (optional; uncomment if you use SQLite locally)
+# *.sqlite3
+# *.db
+
+# Pyodbc connection strings might be sensitive, ensure they're not hardcoded in app.py if possible
+# If you stored sensitive info in a file *not* already covered, add it here explicitly.
+
+# Add any other project-specific volatile/private files or directories here.

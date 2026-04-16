@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Admin - LaundryFlow{% endblock %}
+{% block content %}
+<div class="container mb-5">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-0">Admin Panel</h3>
+      <p class="text-muted mb-0">Full view of customers, user balances, orders, and revenue.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('db_explorer') }}" class="btn btn-outline-primary"><i class="fas fa-database me-1"></i>DB Explorer</a>
+      <a href="{{ url_for('orders_management') }}" class="btn btn-outline-dark"><i class="fas fa-clipboard-list me-1"></i>Orders</a>
+      <a href="{{ url_for('revenue_report') }}" class="btn btn-success">Revenue Report</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card stat-card">
+        <div class="card-body">
+          <div class="h3 fw-bold">{{ total_customers }}</div>
+          <div class="text-muted">Customers</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card stat-card">
+        <div class="card-body">
+          <div class="h3 fw-bold">{{ total_orders }}</div>
+          <div class="text-muted">Orders</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card stat-card">
+        <div class="card-body">
+          <div class="h3 fw-bold">₹{{ '%.0f'|format(total_revenue) }}</div>
+          <div class="text-muted">Revenue</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card stat-card">
+        <div class="card-body">
+          <div class="h3 fw-bold">₹{{ '%.0f'|format(total_balance) }}</div>
+          <div class="text-muted">User Balances</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card">
+        <div class="card-header bg-white">
+          <div class="d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0">Customer Balances</h5>
+          </div>
+          <div class="mt-2">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="fas fa-search"></i></span>
+              <input type="text" id="customerSearch" class="form-control" placeholder="Search by name, phone, or email...">
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover mb-0" id="customerTable">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Balance</th>
+                <th>Orders</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in customers %}
+              <tr>
+                <td>{{ c[1] }}</td>
+                <td>{{ c[2] }}</td>
+                <td>{{ c[3] or '—' }}</td>
+                <td><strong>₹{{ '%.2f'|format(c[4]) }}</strong></td>
+                <td>{{ c[5] }}</td>
+                <td>
+                  <button
+                    class="btn btn-outline-success btn-sm"
+                    onclick="openTopUpModal({{ c[0] }}, '{{ c[1]|e }}', {{ c[4] }})"
+                    title="Top up balance">
+                    <i class="fas fa-wallet me-1"></i>Top Up
+                  </button>
+                </td>
+              </tr>
+              {% else %}
+              <tr id="noCustomers">
+                <td colspan="6" class="text-center text-muted py-4">No customers.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <div id="noResults" class="text-center text-muted py-4" style="display:none;">No matching customers found.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card">
+        <div class="card-header bg-white">
+          <h5 class="fw-bold mb-0">Recent Orders</h5>
+        </div>
+        <div class="card-body">
+          {% for o in recent_orders %}
+          <div class="d-flex justify-content-between border-bottom py-2">
+            <div>
+              <a href="{{ url_for('order_detail', order_id=o[0]) }}">#{{ o[0] }}</a> {{ o[1] }}
+              <div class="small text-muted">{{ o[2] }} · {{ o[3] }}</div>
+            </div>
+            <strong>₹{{ '%.2f'|format(o[4]) }}</strong>
+          </div>
+          {% else %}
+          <p class="text-muted mb-0">No orders yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Top Up Modal -->
+<div class="modal fade" id="topUpModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-wallet me-2 text-success"></i>Top Up Balance</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="topUpForm" action="">
+        <div class="modal-body">
+          <p class="mb-1 fw-semibold" id="topUpCustomerName"></p>
+          <p class="text-muted small mb-3">Current balance: <strong id="topUpCurrentBalance"></strong></p>
+          <label class="form-label">Amount to add (₹) <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text">₹</span>
+            <input type="number" name="amount" id="topUpAmount" class="form-control" min="1" step="0.01" placeholder="0.00" required autofocus>
+          </div>
+          <div class="mt-2">
+            <label class="form-label small text-muted mb-1">Note (optional)</label>
+            <input type="text" name="note" class="form-control form-control-sm" placeholder="e.g. Manual admin top-up" maxlength="200">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success"><i class="fas fa-plus me-1"></i>Add Balance</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  /* ── Top-Up Modal ── */
+  var topUpModal = new bootstrap.Modal(document.getElementById('topUpModal'));
+
+  window.openTopUpModal = function (customerId, customerName, currentBalance) {
+    document.getElementById('topUpCustomerName').textContent = customerName;
+    document.getElementById('topUpCurrentBalance').textContent = '₹' + parseFloat(currentBalance).toFixed(2);
+    document.getElementById('topUpAmount').value = '';
+    document.getElementById('topUpForm').action = '/admin/topup/' + customerId;
+    topUpModal.show();
+    setTimeout(function () { document.getElementById('topUpAmount').focus(); }, 400);
+  };
+
+  /* ── Customer Search ── */
+  document.getElementById('customerSearch').addEventListener('input', function () {
+    var query = this.value.toLowerCase().trim();
+    var rows = document.querySelectorAll('#customerTable tbody tr');
+    var visibleCount = 0;
+    rows.forEach(function (row) {
+      if (row.id === 'noCustomers') return;
+      var match = row.textContent.toLowerCase().includes(query);
+      row.style.display = match ? '' : 'none';
+      if (match) visibleCount++;
+    });
+    document.getElementById('noResults').style.display = (visibleCount === 0 && query) ? '' : 'none';
+  });
+
+})();
+</script>
+{% endblock %}
